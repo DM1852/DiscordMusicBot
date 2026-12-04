@@ -28,14 +28,15 @@ intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 def setup_logging():
-    # Console output: reuse discord.py's nice coloured formatter, but apply it to the
-    # ROOT logger so our own modules' messages appear too, not just discord.py's
+    #console output: reuse discord.py's nice coloured formatter, but apply it to the
+    #ROOT logger so our own modules' messages appear too, not just discord.py's
     discord.utils.setup_logging(level=logging.INFO, root=True)
 
-    # File output: bot.log, rotated so it can never grow forever
+    #file output: bot.log, rotated so it can never grow forever, capped at 5mb
     file_handler = RotatingFileHandler(
         "bot.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
     )
+    #set format of time and date for logger system
     file_handler.setFormatter(logging.Formatter(
         "[{asctime}] [{levelname:<8}] {name}: {message}",
         "%Y-%m-%d %H:%M:%S",
@@ -53,13 +54,13 @@ async def play_next(guild):
     queue = get_queue(guild.id)
 
     if not queue:
-        #if queue empty disconnect if still connected
+        #if queue empty disconnect if its still connected
         vc = guild.voice_client
         if vc:
             await vc.disconnect()
         return
 
-    next_song = queue.pop(0)  # get first song
+    next_song = queue.pop(0)  #get first song
 
     ffmpeg_path = r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg\ffmpeg.exe"
     audio_source = discord.FFmpegPCMAudio(next_song, executable=ffmpeg_path)
@@ -88,7 +89,7 @@ async def play(interaction: discord.Interaction, song_query: str):
         await interaction.followup.send("❌ You must be in a voice channel.")
         return
 
-    # Voice connect/move logic
+    #voice connect/move logic
     voice_client = interaction.guild.voice_client
     if voice_client is None:
         voice_client = await user_vc.connect()
@@ -142,21 +143,21 @@ async def replay(interaction: discord.Interaction):
         await interaction.followup.send("❌ You must be in a voice channel.")
         return
 
-    # Voice connect/move logic (same as /play)
+    #voice connect/move logic (same as /play)
     voice_client = interaction.guild.voice_client
     if voice_client is None:
         voice_client = await user_vc.connect()
     elif voice_client.channel != user_vc:
         await voice_client.move_to(user_vc)
 
-    # Put the song at the FRONT of the queue so it plays next
+    #put the song at the front of the queue so it plays next
     queue = get_queue(interaction.guild.id)
     queue.insert(0, last_song)
 
     await interaction.followup.send(f"🔁 Replaying: **{os.path.basename(last_song)}**")
 
     if voice_client.is_playing():
-        voice_client.stop()   # ends the current song; after_playing -> play_next picks up our song
+        voice_client.stop()   #ends the current song; after_playing -> play_next picks up our song
     else:
         await play_next(interaction.guild)
 
@@ -200,24 +201,24 @@ async def say(interaction: discord.Interaction, text: str):
     vc = interaction.user.voice.channel
     voice_client = await vc.connect()
 
-    # Generate speech with pyttsx3
+    #generate speech with pyttsx3
     engine = pyttsx3.init()
     voices = engine.getProperty('voices')
-    engine.setProperty('voice', voices[0].id)  # choose male/female, etc.
-    engine.setProperty('volume', 0.8)  # 0.0 to 1.0
+    engine.setProperty('voice', voices[0].id)  #choose male/female sounding voice
+    engine.setProperty('volume', 0.8)  #0.0 to 1.0
     engine.setProperty('rate', 150)
 
     tts_path = "tts_output.mp3"
     engine.save_to_file(text, tts_path)
     engine.runAndWait()
 
-    # Play the file through Discord voice
+    #play the file through Discord voice
     ffmpeg_path = r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg\ffmpeg.exe" #path to ffmpeg exe
 
     audio_source = discord.FFmpegPCMAudio(tts_path, executable=ffmpeg_path)
     voice_client.play(audio_source)
 
-    # Wait until finished
+    #wait until finished
     while voice_client.is_playing():
         await asyncio.sleep(1)
 

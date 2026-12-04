@@ -82,7 +82,7 @@ def save_selenium_cookies(cookies, path):
 #==================================================================================================================================================================================
 
 def download_audio_with_ytdlp(video_url, cookie_file):
-    # Match Firefox User-Agent
+    #match Firefox User-Agent
     ydl_opts = {
     "format": "bestaudio/best",
     "outtmpl": "%(title)s.%(ext)s",
@@ -94,7 +94,7 @@ def download_audio_with_ytdlp(video_url, cookie_file):
         {"key": "FFmpegMetadata"},
     ],
     "ffmpeg_location": r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg",
-    # Force using SDKless player clients (what the CLI did)
+    #force using SDKless player clients (what the CLI did)
     "extractor_args": {
         "youtube": {
             "player_client": ["android", "web_safari"]
@@ -115,11 +115,11 @@ if __name__ == "__main__":
         if not url:
             log.warning("Could not find video.")
         else:
-            # Save cookies to temp file
+            #save cookies to temp file
             tmp_cookiefile = os.path.join(tempfile.gettempdir(), "yt_cookies.txt")
             save_selenium_cookies(cookies, tmp_cookiefile)
 
-            # Download using yt-dlp
+            #download using yt-dlp
             download_audio_with_ytdlp(url, tmp_cookiefile)
     except Exception as e:
         log.exception("Test run failed")
