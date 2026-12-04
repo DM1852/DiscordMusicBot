@@ -9,17 +9,19 @@ import asyncio
 import discord_bot_yt_search
 import tempfile
 import pyttsx3
-from glob import glob
 import subprocess
+import shutil
 
 log = logging.getLogger(__name__)
 load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-SONG_QUEUES = {}
+#download the songs into a specific folder(__file__ is used to get the path to this .py file to place the folder with it)
+DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Music_Downloads_Folder")
 GUILD_ID = 730099461816189009
 POWERSHELL_PATH = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" #path to powershell exe
 SCRIPT_PATH = r"C:\Users\AMDUser1\Desktop\PZ_Server_Scripts\pz.ps1" #path to project zomboid remote server control script
+SONG_QUEUES = {}
 LAST_PLAYED = {}
 
 # ---------------- Discord Setup ----------------
@@ -46,8 +48,28 @@ def setup_logging():
 
 def get_queue(guild_id):
     if guild_id not in SONG_QUEUES:
-        SONG_QUEUES[guild_id] = []
+        SONG_QUEUES[guild_id] = [] #per server queues
     return SONG_QUEUES[guild_id]
+
+def clear_guild_downloads(guild_id):
+    """delete a servers downloaded songs, except the last one played (so /replay still works)."""
+    folder = guild_download_dir(guild_id)
+    if not os.path.isdir(folder):
+        return  #nothing downloaded for this server yet
+
+    keep = LAST_PLAYED.get(guild_id)
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name) #joins the path to the song names
+        if keep and os.path.abspath(path) == os.path.abspath(keep):
+            continue  #skip the last played song
+        try:  #windows won't delete a file another program (e.g. ffmpeg) still has open, so do not delete until bot is run again
+            os.remove(path)
+        except OSError as e:
+            log.warning("Couldn't delete %s: %s", path, e)
+
+def guild_download_dir(guild_id):
+    #each server gets its own folder(incase bot is used by more than 1 server)
+    return os.path.join(DOWNLOAD_DIR, str(guild_id))
 
 # ---------------- Play next Command ----------------
 async def play_next(guild):
@@ -109,20 +131,19 @@ async def play(interaction: discord.Interaction, song_query: str):
     tmp_cookiefile = os.path.join(tempfile.gettempdir(), "yt_cookies.txt")
     discord_bot_yt_search.save_selenium_cookies(cookies, tmp_cookiefile)
 
-    #download MP3
-    await asyncio.to_thread(discord_bot_yt_search.download_audio_with_ytdlp, url,tmp_cookiefile)
-    mp3_files = glob("*.mp3")
-    if not mp3_files:
-        await interaction.followup.send("❌ Download failed.")
-        return
-
-    latest_file = max(mp3_files, key=os.path.getctime)  #newest
+    #download the song as an mp3 into this server's folder
+    song_path = await asyncio.to_thread(
+        discord_bot_yt_search.download_audio_with_ytdlp,
+        url,
+        tmp_cookiefile,
+        guild_download_dir(interaction.guild.id)
+    )
 
     #add to queue
     queue = get_queue(interaction.guild.id)
-    queue.append(latest_file)
+    queue.append(song_path)
 
-    await interaction.followup.send(f"🎶 Added to queue: **{os.path.basename(latest_file)}**")
+    await interaction.followup.send(f"🎶 Added to queue: **{os.path.basename(song_path)}**")
 
     #if bot isn't playing anything start
     if not voice_client.is_playing():
@@ -261,6 +282,15 @@ async def pz(interaction: discord.Interaction, action: app_commands.Choice[str])
     )
 
 @bot.event
+async def on_voice_state_update(member, before, after):
+    #fires for everyones voice change but we only care about the bot itself leaving a channel
+    bot_left_voice = (member.id == bot.user.id and before.channel is not None and after.channel is None)
+    if bot_left_voice:
+        get_queue(member.guild.id).clear()  #the queued files are about to be deleted, so forget them
+        clear_guild_downloads(member.guild.id)
+        log.info("Left voice in guild %s, deleted downloaded songs", member.guild.id)
+
+@bot.event
 async def on_ready():
     synced = await bot.tree.sync()
     log.info("Globally synced %d commands", len(synced))
@@ -272,4 +302,11 @@ setup_logging()
 if not TOKEN:
     log.critical("DISCORD_TOKEN not found - is the .env file in the bot folder?")
     raise SystemExit(1)
-bot.run(TOKEN, log_handler=None)
+
+#delete anything left over from last time (e.g. if the bot crashed or the window was closed)
+shutil.rmtree(DOWNLOAD_DIR, ignore_errors=True)
+try:
+    bot.run(TOKEN, log_handler=None)
+finally:
+    #bot has shut down, delete all downloaded songs
+    shutil.rmtree(DOWNLOAD_DIR, ignore_errors=True)

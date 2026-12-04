@@ -81,11 +81,12 @@ def save_selenium_cookies(cookies, path):
 
 #==================================================================================================================================================================================
 
-def download_audio_with_ytdlp(video_url, cookie_file):
+def download_audio_with_ytdlp(video_url, cookie_file, download_dir="Music_Downloads_Folder"):
     #match Firefox User-Agent
     ydl_opts = {
     "format": "bestaudio/best",
-    "outtmpl": "%(title)s.%(ext)s",
+    "outtmpl": "%(title)s.%(ext)s", #song title
+    "paths": {"home": download_dir}, #where songs stored
     "quiet": False,
     "cookiefile": cookie_file,
     "noplaylist": True,
@@ -105,6 +106,8 @@ def download_audio_with_ytdlp(video_url, cookie_file):
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(video_url, download=True)
         log.info("Download complete: %r", info.get('title', 'Unknown Title'))
+    #return the path of the mp3 this call made (yt-dlp updates it after converting to mp3)
+    return info["requested_downloads"][0]["filepath"]
 
 #==================================================================================================================================================================================
 if __name__ == "__main__":

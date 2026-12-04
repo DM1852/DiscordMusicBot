@@ -9,6 +9,7 @@ __pycache__/
 *.pyc
 
 # Downloaded / generated audio
+Music_Downloads_Folder/
 *.mp3
 *.wav
 
