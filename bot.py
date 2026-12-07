@@ -217,34 +217,42 @@ async def say(interaction: discord.Interaction, text: str):
     if not interaction.user.voice or not interaction.user.voice.channel:
         await interaction.response.send_message("❌ You need to be in a voice channel first!", ephemeral=True)
         return
+    if interaction.guild.voice_client is not None:
+        await interaction.response.send_message("❌ I'm busy playing music.", ephemeral=True)
+        return
 
-    #await interaction.response.send_message(f"🎙️ Saying: **{text}**", ephemeral=True)
-    vc = interaction.user.voice.channel
-    voice_client = await vc.connect()
+    await interaction.response.send_message(f"🎙️ Saying: **{text}**", ephemeral=True)
+    voice_client = interaction.guild.voice_client
+    user_vc = getattr(interaction.user.voice, "channel", None)
 
-    #generate speech with pyttsx3
-    engine = pyttsx3.init()
-    voices = engine.getProperty('voices')
-    engine.setProperty('voice', voices[0].id)  #choose male/female sounding voice
-    engine.setProperty('volume', 0.8)  #0.0 to 1.0
-    engine.setProperty('rate', 150)
+    if voice_client is None:
+        voice_client = await user_vc.connect()
 
     tts_path = "tts_output.mp3"
-    engine.save_to_file(text, tts_path)
-    engine.runAndWait()
+    try:
+        #generate speech with pyttsx3
+        engine = pyttsx3.init()
+        voices = engine.getProperty('voices')
+        engine.setProperty('voice', voices[0].id)  #choose male/female sounding voice
+        engine.setProperty('volume', 0.8)  #0.0 to 1.0
+        engine.setProperty('rate', 150)
+        engine.save_to_file(text, tts_path)
+        await asyncio.to_thread(engine.runAndWait)
 
-    #play the file through Discord voice
-    ffmpeg_path = r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg\ffmpeg.exe" #path to ffmpeg exe
+        #play the file through Discord voice
+        ffmpeg_path = r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg\ffmpeg.exe" #path to ffmpeg exe
 
-    audio_source = discord.FFmpegPCMAudio(tts_path, executable=ffmpeg_path)
-    voice_client.play(audio_source)
+        audio_source = discord.FFmpegPCMAudio(tts_path, executable=ffmpeg_path)
+        voice_client.play(audio_source)
 
-    #wait until finished
-    while voice_client.is_playing():
-        await asyncio.sleep(1)
-
-    await voice_client.disconnect()
-    os.remove(tts_path)
+        #wait until finished
+        while voice_client.is_playing():
+            await asyncio.sleep(1)
+    finally:
+        #runs even if something above crashes, so the bot always leaves and the file gets deleted
+        await voice_client.disconnect()
+        if os.path.exists(tts_path):
+            os.remove(tts_path)
 
 
 
