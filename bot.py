@@ -211,9 +211,9 @@ async def stop(interaction: discord.Interaction):
     await interaction.response.send_message("⛔ Stopped playback & cleared queue.")
 
 
-
+# ---------------- Say Command ----------------
 @bot.tree.command(name="say", description="Make the bot join and say something in your voice channel.")
-async def say(interaction: discord.Interaction, text: str):
+async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1, 300]): 
     if not interaction.user.voice or not interaction.user.voice.channel:
         await interaction.response.send_message("❌ You need to be in a voice channel first!", ephemeral=True)
         return
@@ -222,11 +222,8 @@ async def say(interaction: discord.Interaction, text: str):
         return
 
     await interaction.response.send_message(f"🎙️ Saying: **{text}**", ephemeral=True)
-    voice_client = interaction.guild.voice_client
-    user_vc = getattr(interaction.user.voice, "channel", None)
-
-    if voice_client is None:
-        voice_client = await user_vc.connect()
+    
+    voice_client = await interaction.user.voice.channel.connect()
 
     tts_path = "tts_output.mp3"
     try:
