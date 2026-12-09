@@ -19,6 +19,7 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 #download the songs into a specific folder(__file__ is used to get the path to this .py file to place the folder with it)
 DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Music_Downloads_Folder")
 GUILD_ID = 730099461816189009
+HOME_GUILD = discord.Object(id=GUILD_ID)  #stand-in object that only carries the server's id
 POWERSHELL_PATH = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" #path to powershell exe
 SCRIPT_PATH = r"C:\Users\AMDUser1\Desktop\PZ_Server_Scripts\pz.ps1" #path to project zomboid remote server control script
 SONG_QUEUES = {}
@@ -222,7 +223,7 @@ async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1,
         return
 
     await interaction.response.send_message(f"🎙️ Saying: **{text}**", ephemeral=True)
-    
+
     voice_client = await interaction.user.voice.channel.connect()
 
     tts_path = "tts_output.mp3"
@@ -253,7 +254,7 @@ async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1,
 
 
 
-@bot.tree.command(name="pz", description="Control the Project Zomboid server")
+@bot.tree.command(name="pz", description="Control the Project Zomboid server", guild=HOME_GUILD)
 @app_commands.choices(action=[
     app_commands.Choice(name="start", value="start"),
     app_commands.Choice(name="stop", value="stop"),
@@ -266,22 +267,30 @@ async def pz(interaction: discord.Interaction, action: app_commands.Choice[str])
 
     #move the blocking call into a background function
     def run_powershell():
-        return subprocess.run(
-            [
-                POWERSHELL_PATH,
-                "-ExecutionPolicy", "Bypass",
-                "-File", SCRIPT_PATH,
-                action.value
-            ],
-            capture_output=True,
-            text=True
+        process = subprocess.Popen(
+            [POWERSHELL_PATH, "-ExecutionPolicy", "Bypass", "-File", SCRIPT_PATH, action.value],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
+        try:
+            stdout, stderr = process.communicate(timeout=90)
+        except subprocess.TimeoutExpired:
+            #took too long: kill powershell and anything it started
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
+            process.communicate()
+            raise
+        return stdout
 
     #run it without blocking Discord
-    result = await asyncio.to_thread(run_powershell)
+    try:
+        output = await asyncio.to_thread(run_powershell)
+    except subprocess.TimeoutExpired:
+        await interaction.followup.send("⌛ The script took too long, so I stopped it.")
+        return
 
-    output = result.stdout.strip() or "No output."
-
+    #discord messages can only be 2000 characters, so keep the last 1800
+    output = output.strip()[-1800:] or "No output."
     await interaction.followup.send(
         f"🧟 **Project Zomboid — {action.value}**\n```\n{output}\n```"
     )
@@ -297,9 +306,11 @@ async def on_voice_state_update(member, before, after):
 
 @bot.event
 async def on_ready():
-    synced = await bot.tree.sync()
+    synced = await bot.tree.sync() #global list
+    home_synced = await bot.tree.sync(guild=HOME_GUILD) #own servers list
     log.info("Globally synced %d commands", len(synced))
-    for c in synced:
+    log.info("Locally synced %d commands", len(home_synced))
+    for c in synced + home_synced:
         log.info(" * %s", c.name)
     log.info("%s is online", bot.user)
 
