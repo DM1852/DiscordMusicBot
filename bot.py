@@ -103,6 +103,7 @@ async def play_next(guild):
 
 # ---------------- Play Command ----------------
 @bot.tree.command(name="play", description="Play a song from YouTube.")
+@app_commands.guild_only()
 @app_commands.describe(song_query="Song name or query")
 async def play(interaction: discord.Interaction, song_query: str):
     await interaction.response.defer()
@@ -152,6 +153,7 @@ async def play(interaction: discord.Interaction, song_query: str):
 
 # ---------------- Replay Command ----------------
 @bot.tree.command(name="replay", description="Play the last song again.")
+@app_commands.guild_only()
 async def replay(interaction: discord.Interaction):
     await interaction.response.defer()
 
@@ -186,7 +188,7 @@ async def replay(interaction: discord.Interaction):
 
 # ---------------- Skip Command ----------------
 @bot.tree.command(name="skip", description="Skip the current song.")
-@app_commands.default_permissions()
+@app_commands.guild_only()
 async def skip(interaction: discord.Interaction):
     vc = interaction.guild.voice_client
 
@@ -199,6 +201,7 @@ async def skip(interaction: discord.Interaction):
 
 # ---------------- Stop Command ----------------
 @bot.tree.command(name="stop", description="Stop playback and clear the queue.")
+@app_commands.guild_only()
 async def stop(interaction: discord.Interaction):
     guild_id = interaction.guild.id
     queue = get_queue(guild_id)
@@ -214,6 +217,7 @@ async def stop(interaction: discord.Interaction):
 
 # ---------------- Say Command ----------------
 @bot.tree.command(name="say", description="Make the bot join and say something in your voice channel.")
+@app_commands.guild_only()
 async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1, 300]): 
     if not interaction.user.voice or not interaction.user.voice.channel:
         await interaction.response.send_message("❌ You need to be in a voice channel first!", ephemeral=True)
