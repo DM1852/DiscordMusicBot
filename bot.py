@@ -31,7 +31,7 @@ intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 def setup_logging():
-    #console output: reuse discord.py's nice coloured formatter, but apply it to the
+    #console output: reuse discord.py nice coloured formatter, but apply it to the
     #ROOT logger so our own modules' messages appear too, not just discord.py's
     discord.utils.setup_logging(level=logging.INFO, root=True)
 
@@ -290,7 +290,7 @@ async def pz(interaction: discord.Interaction, action: app_commands.Choice[str])
     try:
         output = await asyncio.to_thread(run_powershell)
     except subprocess.TimeoutExpired:
-        await interaction.followup.send("⌛ The script took too long, so I stopped it.")
+        await interaction.followup.send("⌛ The script took too long(over 90 seconds), so I stopped it.")
         return
 
     #discord messages can only be 2000 characters, so keep the last 1800
@@ -298,6 +298,18 @@ async def pz(interaction: discord.Interaction, action: app_commands.Choice[str])
     await interaction.followup.send(
         f"🧟 **Project Zomboid — {action.value}**\n```\n{output}\n```"
     )
+
+@bot.tree.error
+async def on_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    #safety net: runs when any slash command crashes with an error it did not catch itself
+    command_name = interaction.command.name if interaction.command else "unknown"
+    log.error("Command /%s crashed", command_name, exc_info=error)
+
+    message = "❌ Something went wrong running that command."
+    if interaction.response.is_done():
+        await interaction.followup.send(message, ephemeral=True)
+    else:
+        await interaction.response.send_message(message, ephemeral=True)
 
 @bot.event
 async def on_voice_state_update(member, before, after):
