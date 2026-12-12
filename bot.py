@@ -218,7 +218,7 @@ async def stop(interaction: discord.Interaction):
 # ---------------- Say Command ----------------
 @bot.tree.command(name="say", description="Make the bot join and say something in your voice channel.")
 @app_commands.guild_only()
-async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1, 300]): 
+async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1, 1800]): 
     if not interaction.user.voice or not interaction.user.voice.channel:
         await interaction.response.send_message("❌ You need to be in a voice channel first!", ephemeral=True)
         return
