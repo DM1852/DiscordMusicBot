@@ -95,13 +95,8 @@ def download_audio_with_ytdlp(video_url, cookie_file, download_dir="Music_Downlo
         {"key": "FFmpegMetadata"},
     ],
     "ffmpeg_location": r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg",
-    #force using SDKless player clients (what the CLI did)
-    "extractor_args": {
-        "youtube": {
-            "player_client": ["android", "web_safari"]
-        }
     }
-}
+
     log.info("Starting download for: %r", video_url)
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(video_url, download=True)
