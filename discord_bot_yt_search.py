@@ -10,7 +10,7 @@ import time
 
 log = logging.getLogger(__name__)
 
-GECKO_PATH = r"C:\geckodriver.exe"
+GECKO_PATH = os.getenv("GECKO_PATH")
 
 #==================================================================================================================================================================================
 def yt_search(query: str):

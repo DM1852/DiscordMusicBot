@@ -18,13 +18,13 @@ load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 #download the songs into a specific folder(__file__ is used to get the path to this .py file to place the folder with it)
 DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Music_Downloads_Folder")
-GUILD_ID = 730099461816189009
+GUILD_ID = os.getenv("GUILD_ID")
 HOME_GUILD = discord.Object(id=GUILD_ID)  #stand-in object that only carries the server's id
-POWERSHELL_PATH = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" #path to powershell exe
-SCRIPT_PATH = r"C:\Users\AMDUser1\Desktop\PZ_Server_Scripts\pz.ps1" #path to project zomboid remote server control script
+POWERSHELL_PATH =  os.getenv("POWERSHELL_PATH")
+SCRIPT_PATH = os.getenv("SCRIPTPATH")
 SONG_QUEUES = {}
 LAST_PLAYED = {}
-
+#path to project zomboid remote server control script
 # ---------------- Discord Setup ----------------
 intents = discord.Intents.default()
 intents.message_content = True
@@ -85,7 +85,7 @@ async def play_next(guild):
 
     next_song = queue.pop(0)  #get first song
 
-    ffmpeg_path = r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg\ffmpeg.exe"
+    ffmpeg_path = os.getenv("FFMPEG_PATH")
     audio_source = discord.FFmpegPCMAudio(next_song, executable=ffmpeg_path)
 
     vc = guild.voice_client
@@ -242,7 +242,7 @@ async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1,
         await asyncio.to_thread(engine.runAndWait)
 
         #play the file through Discord voice
-        ffmpeg_path = r"C:\CODE_FOLDER\Python\Virtual_Environments\Python_DiscordBot\discordENV2\bin\ffmpeg\ffmpeg.exe" #path to ffmpeg exe
+        ffmpeg_path = os.getenv("FFMPEG_PATH")
 
         audio_source = discord.FFmpegPCMAudio(tts_path, executable=ffmpeg_path)
         voice_client.play(audio_source)
