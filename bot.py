@@ -7,7 +7,6 @@ from discord import app_commands
 from dotenv import load_dotenv
 import asyncio
 import discord_bot_yt_search
-import tempfile
 import pyttsx3
 import subprocess
 import shutil
@@ -21,10 +20,11 @@ DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Music_D
 GUILD_ID = os.getenv("GUILD_ID")
 HOME_GUILD = discord.Object(id=GUILD_ID)  #stand-in object that only carries the server's id
 POWERSHELL_PATH =  os.getenv("POWERSHELL_PATH")
-SCRIPT_PATH = os.getenv("SCRIPTPATH")
+SCRIPT_PATH = os.getenv("SCRIPT_PATH")
+FFMPEG_PATH = os.getenv("FFMPEG_PATH")
 SONG_QUEUES = {}
 LAST_PLAYED = {}
-#path to project zomboid remote server control script
+
 # ---------------- Discord Setup ----------------
 intents = discord.Intents.default()
 intents.message_content = True
@@ -85,8 +85,7 @@ async def play_next(guild):
 
     next_song = queue.pop(0)  #get first song
 
-    ffmpeg_path = os.getenv("FFMPEG_PATH")
-    audio_source = discord.FFmpegPCMAudio(next_song, executable=ffmpeg_path)
+    audio_source = discord.FFmpegPCMAudio(next_song, executable=FFMPEG_PATH)
 
     vc = guild.voice_client
     if vc is None:
@@ -122,24 +121,16 @@ async def play(interaction: discord.Interaction, song_query: str):
 
     await interaction.followup.send(f"🔎 Searching YouTube for: **{song_query}**...")
 
-    #YT search
-    url, cookies = await asyncio.to_thread(discord_bot_yt_search.yt_search, song_query)
-    if not url:
+    #search youtube and download the first result as an mp3 into this server's folder
+    song_path = await asyncio.to_thread(
+        discord_bot_yt_search.download_audio_with_ytdlp,
+        song_query,
+        guild_download_dir(interaction.guild.id)
+    )
+    if not song_path:
         log.warning("No YouTube results for query %r", song_query)
         await interaction.followup.send("❌ No results found.")
         return
-
-    #save cookies
-    tmp_cookiefile = os.path.join(tempfile.gettempdir(), "yt_cookies.txt")
-    discord_bot_yt_search.save_selenium_cookies(cookies, tmp_cookiefile)
-
-    #download the song as an mp3 into this server's folder
-    song_path = await asyncio.to_thread(
-        discord_bot_yt_search.download_audio_with_ytdlp,
-        url,
-        tmp_cookiefile,
-        guild_download_dir(interaction.guild.id)
-    )
 
     #add to queue
     queue = get_queue(interaction.guild.id)
@@ -241,10 +232,8 @@ async def say(interaction: discord.Interaction, text: app_commands.Range[str, 1,
         engine.save_to_file(text, tts_path)
         await asyncio.to_thread(engine.runAndWait)
 
-        #play the file through Discord voice
-        ffmpeg_path = os.getenv("FFMPEG_PATH")
-
-        audio_source = discord.FFmpegPCMAudio(tts_path, executable=ffmpeg_path)
+        #play the file through discord
+        audio_source = discord.FFmpegPCMAudio(tts_path, executable=FFMPEG_PATH)
         voice_client.play(audio_source)
 
         #wait until finished
@@ -335,8 +324,12 @@ if not TOKEN:
     log.critical("DISCORD_TOKEN not found - is the .env file in the bot folder?")
     raise SystemExit(1)
 
+if not FFMPEG_PATH:
+    log.critical("FFMPEG_PATH not found - check .env folder")
+    raise SystemExit(1)
 #delete anything left over from last time (e.g. if the bot crashed or the window was closed)
 shutil.rmtree(DOWNLOAD_DIR, ignore_errors=True)
+
 try:
     bot.run(TOKEN, log_handler=None)
 finally:
